@@ -23,7 +23,7 @@ Dynamis 的工具與既有的逆向工程工具（IDA/Ghidra/Binja、ReClass、x
 
 ## 兩個發行版本
 
-插件庫裡有兩個條目，來自同一份程式碼、用不同建置組態產生，擇一安裝即可：
+插件倉庫裡有兩個條目，來自同一份程式碼、用不同建置組態產生，擇一安裝即可：
 
 - **Dynamis**：一般版，不含 PowerShell。
 - **Dynamis (with Hosted PowerShell)**（`DynamisWithSMA`）：多帶 PowerShell 執行環境（System.Management.Automation），
@@ -37,12 +37,6 @@ Dynamis 透過 Dalamud IPC 機制提供多項函式，文件在 `docs/ipc-api.md
 
 提供操作 FFXIVClientStructs、Lumina、Dalamud 等的自訂 cmdlet，文件在 `docs/cmdlets.md`。
 
-## 安裝
-
-在 Dalamud 設定的「自訂插件庫」加入
-`https://raw.githubusercontent.com/ffxiv-tc-port/DalamudPluginsTC/main/repo.json`
-並啟用，選擇其中一個發行版本安裝。
-
 ## 台服版的修改
 
 - 介面繁體中文化
@@ -52,4 +46,10 @@ Dynamis 透過 Dalamud IPC 機制提供多項函式，文件在 `docs/ipc-api.md
 - 材質存成 .tex 時 BC4／BC6H 格式不再被寫成「未知格式」
 - 資訊列的 IPFD 項目左鍵、右鍵都是開關設定視窗
 
+## 安裝
+
+`/xlsettings` 開「Dalamud 設定」→「試驗性功能」→「第三方插件倉庫」，加入 `https://raw.githubusercontent.com/ffxiv-tc-port/DalamudPluginsTC/main/repo.json` 並啟用、儲存，再到「插件管理員」（`/xlplugins`）從兩個發行版本裡選一個安裝；同一個插件只裝這裡的版本，不要同時裝上游版。
+
 原作者：[Exter-N](https://github.com/Exter-N)
+
+授權：AGPL-3.0（見 LICENSE.md）
