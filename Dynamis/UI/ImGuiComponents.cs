@@ -5,6 +5,7 @@ using Dynamis.Utility;
 using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dynamis.ClientStructs;
 using Dynamis.Configuration;
 using Dynamis.Interop;
 using Dynamis.Interop.Win32;
@@ -22,7 +23,8 @@ public sealed partial class ImGuiComponents(
     AddressIdentifier addressIdentifier,
     ObjectInspector objectInspector,
     Lazy<ObjectInspectorDispatcher> objectInspectorDispatcher,
-    ContextMenu contextMenu) : IMessageObserver<ConfigurationChangedMessage>
+    ContextMenu contextMenu,
+    DataYamlContainer dataYamlContainer) : IMessageObserver<ConfigurationChangedMessage>
 {
     private readonly Window.TitleBarButton _toolboxButton   = BuildToolboxButton(messageHub);
     private readonly Window.TitleBarButton _settingsButton  = BuildSettingsButton(messageHub);
@@ -257,6 +259,14 @@ public sealed partial class ImGuiComponents(
         var protect = VirtualMemory.GetProtection(pointer);
         if (protect.CanExecute()) {
             ImGui.TextUnformatted("Function pointer".Loc());
+        }
+
+        // Identification reads data.yml; on the draw thread that would wait for the download and parse.
+        if (!dataYamlContainer.IsLoaded) {
+            dataYamlContainer.Preload();
+            using var color = ImRaii.PushColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
+            ImGui.TextUnformatted("Loading data.yml...".Loc());
+            return;
         }
 
         var wellKnown = addressIdentifier.Identify(pointer);

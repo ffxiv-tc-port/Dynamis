@@ -4,6 +4,7 @@ using Dalamud.Interface;
 using Dynamis.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dynamis.ClientStructs;
 using Dynamis.Interop;
 using Dynamis.UI.Components;
 using Dynamis.UI.ObjectInspectors;
@@ -17,6 +18,7 @@ public sealed class ObjectInspectorWindow : IndexedWindow
     private readonly ObjectInspector                 _objectInspector;
     private readonly ClassRegistry                   _classRegistry;
     private readonly Lazy<ObjectInspectorDispatcher> _objectInspectorDispatcher;
+    private readonly DataYamlContainer               _dataYamlContainer;
 
     private readonly ShortLivedSingleCache<KeyValuePair<nint, AddressIdentification>[]> _wellKnownAddresses;
 
@@ -51,12 +53,13 @@ public sealed class ObjectInspectorWindow : IndexedWindow
         PointerInputFactory pointerInputFactory, ObjectInspector objectInspector, ClassRegistry classRegistry,
         ShortLivedSingleCache<KeyValuePair<nint, AddressIdentification>[]> wellKnownAddresses,
         SnapshotViewerFactory snapshotViewerFactory, Lazy<ObjectInspectorDispatcher> objectInspectorDispatcher,
-        int index) : base($"{"Dynamis - Object Inspector".Loc()}##{index}", windowSystem, index, 0)
+        DataYamlContainer dataYamlContainer, int index) : base($"{"Dynamis - Object Inspector".Loc()}##{index}", windowSystem, index, 0)
     {
         _logger = logger;
         _objectInspector = objectInspector;
         _classRegistry = classRegistry;
         _objectInspectorDispatcher = objectInspectorDispatcher;
+        _dataYamlContainer = dataYamlContainer;
 
         _wellKnownAddresses = wellKnownAddresses;
 
@@ -186,6 +189,11 @@ public sealed class ObjectInspectorWindow : IndexedWindow
         }
 
         ImGui.TextUnformatted("Object Address".Loc());
+
+        if (_dataYamlContainer.GetVersionMismatchMessage() is { } dataYamlMismatch) {
+            using var color = ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.WarningForeground);
+            ImGui.TextWrapped(dataYamlMismatch);
+        }
 
         switch (_vmStatus) {
             case 1:

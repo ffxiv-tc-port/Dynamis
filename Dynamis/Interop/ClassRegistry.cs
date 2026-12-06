@@ -209,11 +209,8 @@ public sealed partial class ClassRegistry(
             };
 
             if (isClientStruct) {
-                if (dataYamlContainer.Data?.Classes?.TryGetValue(className, out var dataClass) ?? false) {
-                    var vtbl = dataClass.Vtbls?[0].Ea;
-                    if (vtbl.HasValue) {
-                        PopulateFromVtbl(classInfo, dataYamlContainer.GetLiveAddress(vtbl.Value), true);
-                    }
+                if (dataYamlContainer.GetVirtualTable(className) is { } vtbl) {
+                    PopulateFromVtbl(classInfo, vtbl, true);
                 }
 
                 PopulateFromClientStructs(classInfo);
@@ -251,7 +248,8 @@ public sealed partial class ClassRegistry(
         var sizeFromDtor0 = memoryHeuristics.EstimateSizeAndDisplacementFromDtor(dtor);
         classInfo.SizeFromDtor = sizeFromDtor0.HasValue ? sizeFromDtor0.Value.Size : null;
 
-        if ((dataYamlContainer.Data?.Classes?.TryGetValue(classInfo.Name, out var @class) ?? false)
+        if (dataYamlContainer.AddressesApplicable
+         && (dataYamlContainer.Data?.Classes?.TryGetValue(classInfo.Name, out var @class) ?? false)
          && @class.Vtbls is not null) {
             foreach (var vt in @class.Vtbls) {
                 var otherVtbl = dataYamlContainer.GetLiveAddress(vt.Ea);

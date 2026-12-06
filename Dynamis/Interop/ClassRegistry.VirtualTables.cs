@@ -17,7 +17,8 @@ public sealed partial class ClassRegistry
             var fields = new List<FieldInfo>();
 
             var knownVfuncCount = 1u;
-            if (dataYamlContainer.Data?.Classes?.TryGetValue(className, out var @class) ?? false) {
+            if (dataYamlContainer.AddressesApplicable
+             && (dataYamlContainer.Data?.Classes?.TryGetValue(className, out var @class) ?? false)) {
                 if (@class.Vtbls is not null && @class.Vfuncs is not null
                                              && dataYamlContainer.GetLiveAddress(@class.Vtbls[0].Ea) == vtbl) {
                     foreach (var (index, name) in @class.Vfuncs) {

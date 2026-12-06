@@ -24,9 +24,10 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
     private readonly IChatGui               _chatGui;
     private readonly MessageHub             _messageHub;
     private readonly Ipfd                   _ipfd;
+    private readonly DataYamlContainer      _dataYamlContainer;
 
     public SettingsWindow(ConfigurationContainer configuration, ImGuiComponents imGuiComponents, IChatGui chatGui,
-        MessageHub messageHub, Ipfd ipfd) : base(
+        MessageHub messageHub, Ipfd ipfd, DataYamlContainer dataYamlContainer) : base(
         "Dynamis ?? Settings".Loc(Assembly.GetExecutingAssembly().GetName().Version) + "###DynamisSettings",
         ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoDocking
     )
@@ -36,6 +37,7 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
         _chatGui = chatGui;
         _messageHub = messageHub;
         _ipfd = ipfd;
+        _dataYamlContainer = dataYamlContainer;
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -290,7 +292,24 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
         ImGui.SameLine(0.0f, innerSpacing);
         ImGui.TextUnformatted("ClientStructs' data.yml".Loc());
 
+        DrawDataYamlStatus(_dataYamlContainer);
+
         DrawDisableLogCategoryCheckbox(typeof(DataYamlContainer), "Silence data.yml-related logs".Loc());
+    }
+
+    /// <summary> One status line: version mismatch, not yet checked, or nothing when data.yml applies. </summary>
+    public static void DrawDataYamlStatus(DataYamlContainer dataYamlContainer)
+    {
+        if (!dataYamlContainer.IsLoaded) {
+            using var color = ImRaii.PushColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
+            ImGui.TextWrapped("data.yml has not been loaded yet; its version is checked the first time an inspector needs it.".Loc());
+            return;
+        }
+
+        if (dataYamlContainer.GetVersionMismatchMessage() is { } message) {
+            using var color = ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.WarningForeground);
+            ImGui.TextWrapped(message);
+        }
     }
 
     private void DrawDisableLogCategoryCheckbox(Type type, string label)

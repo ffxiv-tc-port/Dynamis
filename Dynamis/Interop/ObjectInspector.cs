@@ -186,15 +186,15 @@ public sealed class ObjectInspector(
             return hintValue;
         }
 
-        if (dataYamlContainer.Data is not null) {
-            if (objectAddress != 0 && dataYamlContainer.ClassesByInstance!.ContainsKey(objectAddress)) {
-                return ClassIdentifier.WellKnownObject(objectAddress);
-            }
+        if (objectAddress != 0 && (dataYamlContainer.ClassesByInstance?.ContainsKey(objectAddress) ?? false)) {
+            return ClassIdentifier.WellKnownObject(objectAddress);
+        }
 
-            if (vtbl != 0 && dataYamlContainer.ClassesByVtbl!.ContainsKey(vtbl)) {
-                return ClassIdentifier.ObjectWithVirtualTable(vtbl);
-            }
+        if (vtbl != 0 && (dataYamlContainer.ClassesByVtbl?.ContainsKey(vtbl) ?? false)) {
+            return ClassIdentifier.ObjectWithVirtualTable(vtbl);
+        }
 
+        if (dataYamlContainer.ClassesByInstancePointer is { } instancePointers) {
             if (objectAddress != 0) {
                 bool foundPointer;
                 lock (_instancePointers) {
@@ -205,7 +205,7 @@ public sealed class ObjectInspector(
                 }
 
                 if (!foundPointer) {
-                    foreach (var pointer in dataYamlContainer.ClassesByInstancePointer!.Keys) {
+                    foreach (var pointer in instancePointers.Keys) {
                         if (VirtualMemory.GetProtection(pointer).CanRead() && *(nint*)pointer == objectAddress) {
                             lock (_instancePointers) {
                                 _instancePointers.TryAdd(objectAddress, pointer);
