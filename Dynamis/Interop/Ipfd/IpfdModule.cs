@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Dalamud.Utility;
 using Dynamis.Interop.Win32;
 using Dynamis.Resources;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,9 @@ public sealed unsafe partial class IpfdModule : IDisposable
 
     // True only between a successful ipfd_initialize and the matching ipfd_terminate.
     private bool _initialized;
+
+    // Off under Wine: a context without the hit's DR6/DR7 there would hand our own hit to an unhandled search.
+    private readonly bool _passForeignExceptions = !Util.IsWine();
 
     public event EventHandler<BreakpointEventArgs>? Breakpoint;
 
@@ -184,9 +188,10 @@ public sealed unsafe partial class IpfdModule : IDisposable
         // carries the DR6/DR7 of the hit (the handler clears DR6 on resume), so an exception that matches none
         // of our slots - an int3, another tool's single-step - goes back to the normal search.
         var which = WhichBreakpoints(exception->ContextRecord);
-        if (which == 0) {
+        if (which == 0 && _passForeignExceptions) {
             return SafeVehHandle.ExceptionContinueSearch;
         }
+
         var args = new BreakpointEventArgs(which, exception);
 
         try {
