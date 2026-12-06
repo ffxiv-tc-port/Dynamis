@@ -37,6 +37,11 @@ public class SnapshotReader(Ipfd.Ipfd? ipfd)
 
     private unsafe void Copy(nint baseAddress, nint buffer, int size)
     {
+        // Unmounted ranges are read live; a bad address would be an access violation, which nothing catches.
+        if (!VirtualMemory.IsReadable(baseAddress, size)) {
+            throw new UnreadableMemoryException(baseAddress, size);
+        }
+
         if (ipfd is not null) {
             ipfd.Copy<byte>(baseAddress, buffer, size);
         } else {
@@ -120,12 +125,22 @@ public class SnapshotReader(Ipfd.Ipfd? ipfd)
         }
     }
 
+    // Called back from dbghelp's StackWalk64: an exception escaping into native frames ends the game, and a
+    // false return is how a failed read is reported.
     private bool Read(nint _, ulong qwBaseAddress, nint lpBuffer, uint nSize, out uint lpNumberOfBytesRead)
     {
-        Read((nint)qwBaseAddress, lpBuffer, nSize);
-        lpNumberOfBytesRead = nSize;
-        return true;
+        try {
+            Read((nint)qwBaseAddress, lpBuffer, nSize);
+            lpNumberOfBytesRead = nSize;
+            return true;
+        } catch (Exception) {
+            lpNumberOfBytesRead = 0;
+            return false;
+        }
     }
+
+    public sealed class UnreadableMemoryException(nint address, int size)
+        : InvalidOperationException($"Memory range 0x{address:X}+0x{size:X} is not readable");
 
     private static bool Overlaps(Mount lhs, Mount rhs)
         => Math.Max(lhs.Address, rhs.Address) < Math.Min(lhs.Address + lhs.Data.Length, rhs.Address + rhs.Data.Length);

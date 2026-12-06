@@ -180,7 +180,13 @@ public sealed unsafe partial class IpfdModule : IDisposable
 
     private long HandleBreakpoint(ExceptionPointers* exception)
     {
+        // The native filter passes every breakpoint and single-step exception in the process. ContextRecord
+        // carries the DR6/DR7 of the hit (the handler clears DR6 on resume), so an exception that matches none
+        // of our slots - an int3, another tool's single-step - goes back to the normal search.
         var which = WhichBreakpoints(exception->ContextRecord);
+        if (which == 0) {
+            return SafeVehHandle.ExceptionContinueSearch;
+        }
         var args = new BreakpointEventArgs(which, exception);
 
         try {

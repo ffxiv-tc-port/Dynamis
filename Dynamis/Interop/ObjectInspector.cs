@@ -86,12 +86,12 @@ public sealed class ObjectInspector(
         snapshot.HighlightColors = colors;
     }
 
+    // The breakpoint callback runs on the IPFD user thread, not on the thread that hit, so the current
+    // thread's stack limits say nothing about stackPointer; the committed region holding it does.
     private static uint EstimateStackSize(nint stackPointer)
     {
-        ProcessThreadApi.GetCurrentThreadStackLimits(out var stackLowLimit, out var stackHighLimit);
-        return stackPointer >= stackLowLimit && stackPointer <= stackHighLimit
-            ? (uint)(stackHighLimit - stackPointer).ToInt32()
-            : (uint)(MemoryHeuristics.NextPage(stackPointer) - stackPointer).ToInt32();
+        var size = (uint)VirtualMemory.GetReadableLength(stackPointer, (nint)MaxSnapshotSize);
+        return size > 0 ? size : (uint)(MemoryHeuristics.NextPage(stackPointer) - stackPointer).ToInt32();
     }
 
     public unsafe (uint ThreadId, ObjectSnapshot Context) TakeThreadStateSnapshot(ref readonly Context contextRecord)

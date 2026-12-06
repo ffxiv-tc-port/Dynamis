@@ -15,6 +15,9 @@ public sealed class BreakpointWindow : IndexedWindow
 {
     private const int MaxSnapshotHistorySize = 32;
 
+    public const string ExecutionUnsupportedMessage =
+        "Execute breakpoints stay disabled on Windows: the native module resumes without the resume flag, so the thread that hits one would loop on that instruction forever (the game freezes if it is the main thread). Use Write or R/W instead.";
+
     private readonly ImGuiComponents _imGuiComponents;
     private readonly ObjectInspector _objectInspector;
     private readonly MessageHub      _messageHub;
@@ -148,6 +151,12 @@ public sealed class BreakpointWindow : IndexedWindow
                     (_vmEnable ? BreakpointFlags.LocalEnable | BreakpointFlags.GlobalEnable : 0) | _vmLength
                   | _vmCondition
                 );
+            }
+        }
+
+        if (_vmCondition == BreakpointFlags.InstructionExecution && !Breakpoint.ExecutionBreakpointsSupported) {
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.ErrorForeground)) {
+                ImGui.TextWrapped(ExecutionUnsupportedMessage.Loc());
             }
         }
 
@@ -349,6 +358,16 @@ public sealed class BreakpointWindow : IndexedWindow
     }
 
     private void ProcessSnapshot(SnapshotRecord record)
+    {
+        // Runs on the thread pool, where an escaping exception ends the game; a failed record is dropped.
+        try {
+            CompleteRecord(record);
+        } catch (Exception e) {
+            Plugin.Log?.Error(e, $"Failed to process the breakpoint hit at 0x{record.ExceptionAddress:X}; the record was dropped");
+        }
+    }
+
+    private void CompleteRecord(SnapshotRecord record)
     {
         _objectInspector.CompleteSnapshot(record.Context);
         if (record.Context.AssociatedSnapshot is
