@@ -79,6 +79,8 @@ public sealed unsafe class ResourceHandleInspector : IObjectInspector<ResourceHa
 
         if (ImGui.Button("Save to File".Loc())) {
             var extension = $".{DecodeFileType(pointer->FileType)}";
+            // Copied now: the dialog completes on some later frame, when the resource may already be freed.
+            var contents = new Span<byte>(data, (int)length).ToArray();
             _fileDialogManager.SaveFileDialog(
                 $"Save {pointer->FileName}", extension, Path.GetFileName(pointer->FileName.ToString()), extension, (success, newPath) =>
                 {
@@ -86,7 +88,7 @@ public sealed unsafe class ResourceHandleInspector : IObjectInspector<ResourceHa
                         return;
                     }
 
-                    File.WriteAllBytes(newPath, new Span<byte>(data, (int)length).ToArray());
+                    File.WriteAllBytes(newPath, contents);
                 }
             );
         }

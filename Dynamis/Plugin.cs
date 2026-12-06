@@ -91,7 +91,6 @@ public sealed class Plugin : IDalamudPlugin
 
                         collection.AddSingleton<FileDialogManager>();
                         collection.AddSingleton<MessageHub>();
-                        collection.AddSingleton<IpcProvider>();
                         collection.AddSingleton<ResourceProvider>();
                         collection.AddSingleton<ConfigurationContainer>();
                         collection.AddSingleton<DataYamlContainer>();
@@ -135,6 +134,9 @@ public sealed class Plugin : IDalamudPlugin
                         collection.AddSingleton<LaunchButton>();
                         collection.AddSingleton<DevMenuItem>();
                         collection.AddSingleton<WindowManager>();
+                        // Hosted services start in registration order and a failed start never stops the ones
+                        // already started, so the IPC endpoints go last: they only appear once everything else is up.
+                        collection.AddSingleton<IpcProvider>();
 
                         collection.AddLazySingletonAlias<IDalamudLoggingConfiguration, ConfigurationContainer>();
 
@@ -148,6 +150,10 @@ public sealed class Plugin : IDalamudPlugin
                 )
                .Build()
                .RunAsync(_pluginCts.Token);
+        _hostBuilderRunTask.ContinueWith(
+            task => Log?.Error(task.Exception, "Dynamis host failed; commands, windows and IPC may be missing until reload"),
+            TaskContinuationOptions.OnlyOnFaulted
+        );
     }
 
     public void Dispose()
@@ -160,7 +166,11 @@ public sealed class Plugin : IDalamudPlugin
         // the PowerShell host under WITH_SMA) that ignores its cancellation token could still
         // hang here indefinitely. Back it with a hard bound so plugin unload can't freeze the
         // game outright.
-        if (!_hostBuilderRunTask.Wait(TimeSpan.FromSeconds(10)))
-            Log?.Warning("Timed out waiting for Dynamis host to shut down; continuing unload anyway");
+        try {
+            if (!_hostBuilderRunTask.Wait(TimeSpan.FromSeconds(10)))
+                Log?.Warning("Timed out waiting for Dynamis host to shut down; continuing unload anyway");
+        } catch (AggregateException) {
+            // Already logged by the continuation in the constructor; unloading goes on regardless.
+        }
     }
 }

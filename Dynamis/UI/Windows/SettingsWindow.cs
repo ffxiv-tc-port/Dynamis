@@ -26,6 +26,8 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
     private readonly Ipfd                   _ipfd;
     private readonly DataYamlContainer      _dataYamlContainer;
 
+    private bool _hexViewerPaletteDirty;
+
     public SettingsWindow(ConfigurationContainer configuration, ImGuiComponents imGuiComponents, IChatGui chatGui,
         MessageHub messageHub, Ipfd ipfd, DataYamlContainer dataYamlContainer) : base(
         "Dynamis ?? Settings".Loc(Assembly.GetExecutingAssembly().GetName().Version) + "###DynamisSettings",
@@ -356,8 +358,15 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
             ImGui.SetNextItemWidth(inputWidth);
             if (ImGui.ColorEdit3(((HexViewerColor)i).ToString(), ref color)) {
                 hexViewerPalette[i] = color.ToUInt32();
-                _configuration.Save(nameof(_configuration.Configuration.HexViewerPalette));
+                _hexViewerPaletteDirty = true;
             }
+        }
+
+        // The palette array is edited in place, so the preview is live; the file is written once the drag
+        // (or the picker popup) is released instead of on every frame of it.
+        if (_hexViewerPaletteDirty && !ImGui.IsAnyItemActive()) {
+            _hexViewerPaletteDirty = false;
+            _configuration.Save(nameof(_configuration.Configuration.HexViewerPalette));
         }
     }
 

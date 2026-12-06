@@ -99,6 +99,7 @@ public sealed unsafe class TextureInspector(
                 "Save Texture", ".tex,.atex,.dds", "texture.tex", ".tex", (ok, path) =>
                 {
                     if (!ok) {
+                        safeHandle.Dispose();
                         return;
                     }
 
