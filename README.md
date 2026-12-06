@@ -23,7 +23,8 @@ Dynamis 的工具與既有的逆向工程工具（IDA/Ghidra/Binja、ReClass、x
 
 ## 兩個發行版本
 
-插件倉庫裡有兩個條目，來自同一份程式碼、用不同建置組態產生，擇一安裝即可：
+插件倉庫裡有兩個條目，來自同一份程式碼、用不同建置組態產生，擇一安裝即可（**不要兩個同時裝**：
+兩者註冊同名的 `/dynamis` 指令與 IPC 端點，後載入的會蓋掉先載入的，任一個卸載或更新時另一個的端點也會被清空）：
 
 - **Dynamis**：一般版，不含 PowerShell。
 - **Dynamis (with Hosted PowerShell)**（`DynamisWithSMA`）：多帶 PowerShell 執行環境（System.Management.Automation），
@@ -45,6 +46,12 @@ Dynamis 透過 Dalamud IPC 機制提供多項函式，文件在 `docs/ipc-api.md
 - 中斷點視窗、內嵌 PowerShell 視窗改成鎖外繪製，不再與背景執行緒搶鎖；中斷點的去重模式改成保留第一次命中
 - 材質存成 .tex 時 BC4／BC6H 格式不再被寫成「未知格式」
 - 資訊列的 IPFD 項目左鍵、右鍵都是開關設定視窗
+- ClientStructs 的 data.yml 跟的是國際服版本：版本與遊戲不符時（台服一律如此）不套用裡面的位址
+  （設定頁與物件檢查器會顯示「data.yml 版本不符（國際服）」），改用 ClientStructs 依特徵碼解出的
+  虛擬函式表辨識類別；這個來源只涵蓋約 70 個類別，其餘物件顯示成 `Cls_XXXX`
+- IPFD 的「執行」中斷點在 Windows 上停用（原生模組續跑時沒設 RF 旗標，命中的執行緒會卡在同一條指令）；
+  「寫入」「讀寫」監看點照常可用
+- 物件快照只複製可讀的範圍（其餘以 0 顯示），壞位址或過大的長度不再讓遊戲結束
 
 ## 安裝
 

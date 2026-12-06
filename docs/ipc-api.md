@@ -81,6 +81,8 @@ The lower 32 bits of `flags`, along with `size`, are passed to the ImGui `Select
 
 The upper 32 bits of `flags` are defined by [`ImGuiComponents.DrawPointerFlags`](../Dynamis/UI/ImGuiComponents.cs). Some are relevant only with a `customText`.
 
+> TC port note: the implementation (same as upstream) decodes the opposite way - the lower 32 bits as `DrawPointerFlags` and the upper 32 bits as `ImGuiSelectableFlags`. It is kept as is, since changing it would alter the meaning of an existing endpoint; callers passing non-zero flags should encode them that way.
+
 **MUST** be called from a valid ImGui context.
 
 If Dynamis's API is unavailable, a minimal fallback implementation **SHOULD** be used by the caller instead.
@@ -133,7 +135,7 @@ Minimum API version: `(1, 6, 0)`.
 ```csharp
 void "Dynamis.InspectObject.V1"(nint address);
 void "Dynamis.InspectObject.V2"(nint address, string? name);
-void "Dynamis.InspectObject.V2"(nint address, object? @class, string? name);
+void "Dynamis.InspectObject.V3"(nint address, object? @class, string? name);
 ```
 
 Opens an object inspector on the object at the given address, or, if there is already one, brings it to the front.
