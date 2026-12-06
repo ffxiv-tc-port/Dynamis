@@ -32,12 +32,13 @@ public static partial class ProcessThreadApi
                 }
             }
 
-            if (cb < cbNeeded) {
+            // cbNeeded is the size the full list needs; only a buffer at least that large holds all of it.
+            if (cbNeeded <= cb) {
                 Array.Resize(ref modules, (int)(cbNeeded / sizeof(nint)));
                 return modules;
             }
 
-            modules = new nint[modules.Length << 1];
+            modules = new nint[cbNeeded / sizeof(nint) + 16];
         }
     }
 

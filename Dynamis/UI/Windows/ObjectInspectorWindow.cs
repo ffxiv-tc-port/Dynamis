@@ -218,6 +218,15 @@ public sealed class ObjectInspectorWindow : IndexedWindow
 
         DrawClass(_vmSnapshot.Class);
 
+        if (_vmSnapshot.UnreadableBytes > 0) {
+            using var color = ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.WarningForeground);
+            ImGui.TextWrapped(
+                "Only the first ?? of ?? bytes were readable; the rest of the snapshot is shown as zeros.".Loc(
+                    _vmSnapshot.Data.Length - _vmSnapshot.UnreadableBytes, _vmSnapshot.Data.Length
+                )
+            );
+        }
+
         var liveSnapshot = _vmSnapshot.Live & _vmSnapshot.Address.HasValue;
         if (liveSnapshot) {
             ImGui.Checkbox("Link to Live Object (where applicable)".Loc(), ref _vmLive);

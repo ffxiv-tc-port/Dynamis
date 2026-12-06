@@ -18,6 +18,9 @@ public sealed class ObjectInspector(
     Ipfd.Ipfd ipfd)
     : IMessageObserver<ConfigurationChangedMessage>
 {
+    /// <summary> Upper bound on one snapshot; class sizes and IPC callers can ask for arbitrary lengths. </summary>
+    public const uint MaxSnapshotSize = 64 << 20;
+
     private readonly ShortLivedCache<nint, nint?> _instancePointers = new();
 
     private unsafe T Read<T>(nint address, bool safe) where T : unmanaged
@@ -48,11 +51,17 @@ public sealed class ObjectInspector(
             size = unchecked((uint)(MemoryHeuristics.NextPage(objectAddress) - objectAddress));
         }
 
+        size = Math.Min(size, MaxSnapshotSize);
+
+        // Only the readable prefix is copied; the rest stays zero so field offsets of the class still fit.
         var data = new byte[size];
-        if (safeReads) {
-            ipfd.Copy<byte>(objectAddress, data.Length, data);
-        } else {
-            new ReadOnlySpan<byte>((void*)objectAddress, data.Length).CopyTo(data);
+        var readable = (int)VirtualMemory.GetReadableLength(objectAddress, data.Length);
+        if (readable > 0) {
+            if (safeReads) {
+                ipfd.Copy<byte>(objectAddress, readable, data);
+            } else {
+                new ReadOnlySpan<byte>((void*)objectAddress, readable).CopyTo(data);
+            }
         }
 
         return new(data)
@@ -60,6 +69,7 @@ public sealed class ObjectInspector(
             Address = objectAddress,
             Displacement = displacement,
             Class = @class,
+            UnreadableBytes = (uint)(data.Length - readable),
         };
     }
 

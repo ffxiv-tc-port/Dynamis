@@ -12,6 +12,9 @@ public class ObjectSnapshot(byte[] data)
     public byte[] Data         { get; set; } = data;
     public nuint  Displacement { get; set; } = 0;
 
+    /// <summary> Trailing bytes of <see cref="Data"/> that could not be read and were left zero. </summary>
+    public uint UnreadableBytes { get; set; }
+
     public ClassInfo? Class           { get; set; }
     public byte[]?    HighlightColors { get; set; }
 
