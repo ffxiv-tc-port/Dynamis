@@ -64,6 +64,7 @@ public sealed partial class ImGuiComponents(
             IconOffset = new(0, 1),
             ShowTooltip = () =>
             {
+                using var _ = ImRaii.Tooltip();
                 ImGui.Text("Settings".Loc());
             },
             Priority = 2,
@@ -77,6 +78,7 @@ public sealed partial class ImGuiComponents(
             IconOffset = new(0, 1),
             ShowTooltip = () =>
             {
+                using var _ = ImRaii.Tooltip();
                 ImGui.Text("Changelog".Loc());
                 if (configuration.Configuration.ReadChangelogVersion < ChangelogWindow.ChangelogVersion) {
                     ImGui.SameLine(0.0f, ImGui.GetStyle().ItemInnerSpacing.X);
@@ -169,6 +171,7 @@ public sealed partial class ImGuiComponents(
         }
 
         if (ImGui.IsItemHovered()) {
+            using var _ = ImRaii.Tooltip();
             using (ImRaii.PushFont(UiBuilder.MonoFont, mono)) {
                 ImGui.TextUnformatted(copyText?.Invoke() ?? text);
             }
@@ -203,6 +206,7 @@ public sealed partial class ImGuiComponents(
         }
 
         if (ImGui.IsItemHovered()) {
+            using var _ = ImRaii.Tooltip();
             ImGui.TextUnformatted("Address: ".Loc());
             ImGui.SameLine(0, 0);
             using (ImRaii.PushFont(UiBuilder.MonoFont)) {

@@ -299,6 +299,7 @@ public sealed class ObjectInspectorWindow : IndexedWindow
         }
 
         if (ImGui.IsItemHovered()) {
+            using var _ = ImRaii.Tooltip();
             ImGui.TextUnformatted("Copy to clipboard".Loc());
         }
 
@@ -318,6 +319,7 @@ public sealed class ObjectInspectorWindow : IndexedWindow
                 }
 
                 if (ImGui.IsItemHovered()) {
+                    using var _ = ImRaii.Tooltip();
                     ImGui.TextUnformatted("Copy to clipboard".Loc());
                 }
 
@@ -402,6 +404,7 @@ public sealed class ObjectInspectorWindow : IndexedWindow
         }
 
         if (ImGui.IsItemHovered()) {
+            using var _ = ImRaii.Tooltip();
             ImGui.TextUnformatted("Re-analyze as another class".Loc());
         }
 

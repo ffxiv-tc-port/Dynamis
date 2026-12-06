@@ -252,6 +252,7 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
             }
 
             if (ImGui.IsItemHovered()) {
+                using var _ = ImRaii.Tooltip();
                 ImGui.TextUnformatted("Use a local copy of the file instead".Loc());
             }
         } else {
@@ -271,6 +272,7 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
             }
 
             if (ImGui.IsItemHovered()) {
+                using var _ = ImRaii.Tooltip();
                 ImGui.TextUnformatted("Automatically download the file from GitHub instead".Loc());
             }
         }
@@ -281,6 +283,7 @@ public sealed class SettingsWindow : Window, ISingletonWindow, IMessageObserver<
         }
 
         if (ImGui.IsItemHovered()) {
+            using var _ = ImRaii.Tooltip();
             ImGui.TextUnformatted("Refresh the file".Loc());
         }
 
