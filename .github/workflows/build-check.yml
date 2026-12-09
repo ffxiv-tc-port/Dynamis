@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           submodules: recursive
       - name: Setup Rust
         # 組合型 action 內部引用沒釘 SHA 的 Swatinem/rust-cache（cache: false 也一樣在 Set up job 被 org 政策擋），改直接用 rustup。
