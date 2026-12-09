@@ -13,14 +13,13 @@ jobs:
         with:
           submodules: recursive
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@11df97af8e8102fd60b60a77dfbf58d40cd843b8 # v1.10.1
-        with:
-          # ipfd/.cargo/config.toml 釘死 x86_64-pc-windows-gnu；self-hosted 機器沒有外部 gcc，
-          # 只有 gnu host toolchain 自帶的 MinGW 連結器能連（msvc host 加 gnu target 會 E0463）。
-          toolchain: stable-x86_64-pc-windows-gnu
-          # rust-cache 的 post 步驟會清 CARGO_HOME/bin 裡「它沒記到」的檔——機器層 rustup 1.29 的代理是
-          # symlink，rustup.exe 本體因此被當多餘檔刪掉，下一顆 job 直接 rustup: command not found。self-hosted 不需要這個快取。
-          cache: false
+        # 組合型 action 內部引用沒釘 SHA 的 Swatinem/rust-cache（cache: false 也一樣在 Set up job 被 org 政策擋），改直接用 rustup。
+        # ipfd/.cargo/config.toml 釘死 x86_64-pc-windows-gnu ⇒ 裝 gnu host toolchain，用它自帶的 MinGW 連結器。
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --no-self-update
+          rustup default stable-x86_64-pc-windows-gnu
+          rustc -vV
       - name: Install .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
