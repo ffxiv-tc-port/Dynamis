@@ -14,18 +14,18 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1.10.1
+        uses: actions-rust-lang/setup-rust-toolchain@11df97af8e8102fd60b60a77dfbf58d40cd843b8 # v1.10.1
         with:
           # 與 release.yml 同：ipfd 釘死 gnu target，self-hosted 上只有 gnu host toolchain 自帶的連結器能連。
           toolchain: stable-x86_64-pc-windows-gnu
           # 同 release.yml：rust-cache 的 post 步驟會把機器層 rustup.exe 本體清掉。
           cache: false
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             9.x

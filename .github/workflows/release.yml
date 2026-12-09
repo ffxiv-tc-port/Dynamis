@@ -9,11 +9,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1.10.1
+        uses: actions-rust-lang/setup-rust-toolchain@11df97af8e8102fd60b60a77dfbf58d40cd843b8 # v1.10.1
         with:
           # ipfd/.cargo/config.toml 釘死 x86_64-pc-windows-gnu；self-hosted 機器沒有外部 gcc，
           # 只有 gnu host toolchain 自帶的 MinGW 連結器能連（msvc host 加 gnu target 會 E0463）。
@@ -22,7 +22,7 @@ jobs:
           # symlink，rustup.exe 本體因此被當多餘檔刪掉，下一顆 job 直接 rustup: command not found。self-hosted 不需要這個快取。
           cache: false
       - name: Install .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: |
             9.x
@@ -157,7 +157,7 @@ jobs:
           if ($bad -gt 0) { throw "leak guard blocked $bad file(s)" }
           Write-Host "leak guard clean: $($files.Count) file(s)"
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ github.ref_name }}
