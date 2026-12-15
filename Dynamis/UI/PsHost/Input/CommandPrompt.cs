@@ -46,14 +46,20 @@ public sealed class CommandPrompt(string prompt, IList<string> commandHistory, R
             flags | ImGuiInputTextFlags.CallbackHistory | ImGuiInputTextFlags.CallbackCompletion, InputCallback
         ) && buffer[0] != 0;
 
+    // Invoked from a native ImGui callback with no exception boundary: anything escaping ends the game.
     private unsafe int InputCallback(scoped ref ImGuiInputTextCallbackData data)
     {
-        if (data.EventFlag.HasFlag(ImGuiInputTextFlags.CallbackHistory)) {
-            return InputCallbackHistory(ref data);
-        }
+        try {
+            if (data.EventFlag.HasFlag(ImGuiInputTextFlags.CallbackHistory)) {
+                return InputCallbackHistory(ref data);
+            }
 
-        if (data.EventFlag.HasFlag(ImGuiInputTextFlags.CallbackCompletion)) {
-            return InputCallbackCompletion(ref data);
+            if (data.EventFlag.HasFlag(ImGuiInputTextFlags.CallbackCompletion)) {
+                return InputCallbackCompletion(ref data);
+            }
+        } catch (Exception e) {
+            _completionResult = null;
+            Plugin.Log?.Error(e, "PowerShell prompt input callback failed");
         }
 
         return 0;

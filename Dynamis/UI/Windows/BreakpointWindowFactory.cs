@@ -118,6 +118,12 @@ public sealed class BreakpointWindowFactory(
             return;
         }
 
+        if (condition == BreakpointFlags.InstructionExecution && !Breakpoint.ExecutionBreakpointsSupported) {
+            message.SetHandled();
+            Print($"{BreakpointWindow.ExecutionUnsupportedMessage.Loc()}", "Dynamis", Gold);
+            return;
+        }
+
         BreakpointFlags length;
         if (condition == BreakpointFlags.InstructionExecution || message.Arguments.Equals(3, null)) {
             length = BreakpointFlags.LengthOne;

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Dalamud.Utility;
 using Dynamis.Interop.Win32;
 using Dynamis.Resources;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,12 @@ public sealed unsafe partial class IpfdModule : IDisposable
     private readonly delegate* unmanaged<nint, int, int>              _userReleaseSemaphoreFn;
     private readonly delegate* unmanaged<int>                         _syncFn;
     private readonly delegate* unmanaged<int>                         _userSyncFn;
+
+    // True only between a successful ipfd_initialize and the matching ipfd_terminate.
+    private bool _initialized;
+
+    // Off under Wine: a context without the hit's DR6/DR7 there would hand our own hit to an unhandled search.
+    private readonly bool _passForeignExceptions = !Util.IsWine();
 
     public event EventHandler<BreakpointEventArgs>? Breakpoint;
 
@@ -64,6 +71,7 @@ public sealed unsafe partial class IpfdModule : IDisposable
         _userSyncFn = (delegate* unmanaged<int>)_ipfdLibrary.GetProcAddress("ipfd_user_sync");
 
         Marshal.ThrowExceptionForHR(initializeFn());
+        _initialized = true;
         Marshal.ThrowExceptionForHR(setBreakpointCallbackFn(Marshal.GetFunctionPointerForDelegate(_breakpointHandler)));
         _logger.LogInformation("Loaded IPFD module");
     }
@@ -176,7 +184,14 @@ public sealed unsafe partial class IpfdModule : IDisposable
 
     private long HandleBreakpoint(ExceptionPointers* exception)
     {
+        // The native filter passes every breakpoint and single-step exception in the process. ContextRecord
+        // carries the DR6/DR7 of the hit (the handler clears DR6 on resume), so an exception that matches none
+        // of our slots - an int3, another tool's single-step - goes back to the normal search.
         var which = WhichBreakpoints(exception->ContextRecord);
+        if (which == 0 && _passForeignExceptions) {
+            return SafeVehHandle.ExceptionContinueSearch;
+        }
+
         var args = new BreakpointEventArgs(which, exception);
 
         try {
@@ -198,9 +213,24 @@ public sealed unsafe partial class IpfdModule : IDisposable
 
     private void Dispose(bool disposing)
     {
+        // A constructor that threw part-way is still finalized; the library must not be terminated
+        // (or even called) unless it was initialized.
+        if (!_initialized) {
+            _ipfdLibrary?.Dispose();
+            return;
+        }
+
+        _initialized = false;
         _logger.LogInformation("Unloading IPFD module");
 
-        Marshal.ThrowExceptionForHR(_terminateFn());
+        var result = _terminateFn();
+        if (result < 0 && !disposing) {
+            // An exception on the finalizer thread would end the whole process.
+            _logger.LogError("IPFD module failed to terminate (HRESULT 0x{Result:X8})", result);
+            return;
+        }
+
+        Marshal.ThrowExceptionForHR(result);
         _ipfdLibrary.Dispose();
 
         _logger.LogInformation("Unloaded IPFD module");

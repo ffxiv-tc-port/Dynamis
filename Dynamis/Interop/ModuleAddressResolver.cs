@@ -12,8 +12,9 @@ public sealed class ModuleAddressResolver(
     public static readonly nint ExeBaseAddress         = Process.GetCurrentProcess().MainModule!.BaseAddress;
     public static readonly nint ExeOriginalBaseAddress = unchecked((nint)0x140000000);
 
-    private readonly List<ModuleInfo> _moduleCache        = [];
-    private          long             _moduleCacheBuiltAt = 0;
+    // Replaced wholesale, never mutated: Resolve runs on the draw thread, thread pool workers and IPC callers.
+    private volatile ModuleInfo[] _moduleCache        = [];
+    private          long         _moduleCacheBuiltAt = 0;
 
     private const long ModuleCacheMaxAge = 5000L;
 
@@ -23,17 +24,15 @@ public sealed class ModuleAddressResolver(
             return null;
         }
 
-        UpdateModuleCacheIfStale();
-        var i = _moduleCache.BinarySearch(new(null!, address, 0)); // Only BaseAddress is used in the BinarySearch
-        if (i < 0) {
-            i = ~i - 1;
-        }
-
+        // An image mapping's AllocationBase is its module base, so an exact match also bounds the address
+        // to that module instead of attributing it to whichever module happens to load below it.
+        var moduleCache = GetModuleCache();
+        var i = Array.BinarySearch(moduleCache, new(null!, basicInfo.AllocationBase, 0));
         if (i < 0) {
             return null;
         }
 
-        var module = _moduleCache[i];
+        var module = moduleCache[i];
         var originalAddress = module.OriginalBaseAddress != 0
             ? address + module.OriginalBaseAddress - module.BaseAddress
             : 0;
@@ -73,8 +72,7 @@ public sealed class ModuleAddressResolver(
             return null;
         }
 
-        UpdateModuleCacheIfStale();
-        foreach (var entry in _moduleCache) {
+        foreach (var entry in GetModuleCache()) {
             if (string.Equals(entry.ModuleName.Value, address.ModuleName, StringComparison.OrdinalIgnoreCase)) {
                 return entry.BaseAddress + address.Displacement;
             }
@@ -83,24 +81,25 @@ public sealed class ModuleAddressResolver(
         return null;
     }
 
-    private void UpdateModuleCacheIfStale()
+    private ModuleInfo[] GetModuleCache()
     {
-        if (unchecked(Environment.TickCount64 - _moduleCacheBuiltAt) <= ModuleCacheMaxAge) {
-            return;
+        if (unchecked(Environment.TickCount64 - Interlocked.Read(ref _moduleCacheBuiltAt)) <= ModuleCacheMaxAge) {
+            return _moduleCache;
         }
 
-        _moduleCache.Clear();
         var modules = ProcessThreadApi.EnumProcessModules(ProcessThreadApi.GetCurrentProcess());
         Array.Sort(modules);
-        _moduleCache.AddRange(
+        var moduleCache = (
             from module in modules
             where module is not 0
             select new ModuleInfo(
                 new(() => Path.GetFileName(ProcessThreadApi.GetModuleFileName(module))), module,
                 GetOriginalBaseAddress(module)
             )
-        );
-        _moduleCacheBuiltAt = Environment.TickCount64;
+        ).ToArray();
+        _moduleCache = moduleCache;
+        Interlocked.Exchange(ref _moduleCacheBuiltAt, Environment.TickCount64);
+        return moduleCache;
     }
 
     public static unsafe nint GetOriginalBaseAddress(nint baseAddress)

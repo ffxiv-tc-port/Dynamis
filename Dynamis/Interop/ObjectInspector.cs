@@ -18,6 +18,9 @@ public sealed class ObjectInspector(
     Ipfd.Ipfd ipfd)
     : IMessageObserver<ConfigurationChangedMessage>
 {
+    /// <summary> Upper bound on one snapshot; class sizes and IPC callers can ask for arbitrary lengths. </summary>
+    public const uint MaxSnapshotSize = 64 << 20;
+
     private readonly ShortLivedCache<nint, nint?> _instancePointers = new();
 
     private unsafe T Read<T>(nint address, bool safe) where T : unmanaged
@@ -48,11 +51,17 @@ public sealed class ObjectInspector(
             size = unchecked((uint)(MemoryHeuristics.NextPage(objectAddress) - objectAddress));
         }
 
+        size = Math.Min(size, MaxSnapshotSize);
+
+        // Only the readable prefix is copied; the rest stays zero so field offsets of the class still fit.
         var data = new byte[size];
-        if (safeReads) {
-            ipfd.Copy<byte>(objectAddress, data.Length, data);
-        } else {
-            new ReadOnlySpan<byte>((void*)objectAddress, data.Length).CopyTo(data);
+        var readable = (int)VirtualMemory.GetReadableLength(objectAddress, data.Length);
+        if (readable > 0) {
+            if (safeReads) {
+                ipfd.Copy<byte>(objectAddress, readable, data);
+            } else {
+                new ReadOnlySpan<byte>((void*)objectAddress, readable).CopyTo(data);
+            }
         }
 
         return new(data)
@@ -60,6 +69,7 @@ public sealed class ObjectInspector(
             Address = objectAddress,
             Displacement = displacement,
             Class = @class,
+            UnreadableBytes = (uint)(data.Length - readable),
         };
     }
 
@@ -76,12 +86,12 @@ public sealed class ObjectInspector(
         snapshot.HighlightColors = colors;
     }
 
+    // The breakpoint callback runs on the IPFD user thread, not on the thread that hit, so the current
+    // thread's stack limits say nothing about stackPointer; the committed region holding it does.
     private static uint EstimateStackSize(nint stackPointer)
     {
-        ProcessThreadApi.GetCurrentThreadStackLimits(out var stackLowLimit, out var stackHighLimit);
-        return stackPointer >= stackLowLimit && stackPointer <= stackHighLimit
-            ? (uint)(stackHighLimit - stackPointer).ToInt32()
-            : (uint)(MemoryHeuristics.NextPage(stackPointer) - stackPointer).ToInt32();
+        var size = (uint)VirtualMemory.GetReadableLength(stackPointer, (nint)MaxSnapshotSize);
+        return size > 0 ? size : (uint)(MemoryHeuristics.NextPage(stackPointer) - stackPointer).ToInt32();
     }
 
     public unsafe (uint ThreadId, ObjectSnapshot Context) TakeThreadStateSnapshot(ref readonly Context contextRecord)
@@ -186,15 +196,15 @@ public sealed class ObjectInspector(
             return hintValue;
         }
 
-        if (dataYamlContainer.Data is not null) {
-            if (objectAddress != 0 && dataYamlContainer.ClassesByInstance!.ContainsKey(objectAddress)) {
-                return ClassIdentifier.WellKnownObject(objectAddress);
-            }
+        if (objectAddress != 0 && (dataYamlContainer.ClassesByInstance?.ContainsKey(objectAddress) ?? false)) {
+            return ClassIdentifier.WellKnownObject(objectAddress);
+        }
 
-            if (vtbl != 0 && dataYamlContainer.ClassesByVtbl!.ContainsKey(vtbl)) {
-                return ClassIdentifier.ObjectWithVirtualTable(vtbl);
-            }
+        if (vtbl != 0 && (dataYamlContainer.ClassesByVtbl?.ContainsKey(vtbl) ?? false)) {
+            return ClassIdentifier.ObjectWithVirtualTable(vtbl);
+        }
 
+        if (dataYamlContainer.ClassesByInstancePointer is { } instancePointers) {
             if (objectAddress != 0) {
                 bool foundPointer;
                 lock (_instancePointers) {
@@ -205,7 +215,7 @@ public sealed class ObjectInspector(
                 }
 
                 if (!foundPointer) {
-                    foreach (var pointer in dataYamlContainer.ClassesByInstancePointer!.Keys) {
+                    foreach (var pointer in instancePointers.Keys) {
                         if (VirtualMemory.GetProtection(pointer).CanRead() && *(nint*)pointer == objectAddress) {
                             lock (_instancePointers) {
                                 _instancePointers.TryAdd(objectAddress, pointer);

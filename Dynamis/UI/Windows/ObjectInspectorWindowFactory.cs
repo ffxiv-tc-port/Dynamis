@@ -39,7 +39,7 @@ public sealed class ObjectInspectorWindowFactory(
 
         return new(
             logger, WindowSystem, imGuiComponents, pointerInputFactory, objectInspector, classRegistry,
-            _wellKnownAddresses, snapshotViewerFactory, objectInspectorDispatcher, GetFreeIndex()
+            _wellKnownAddresses, snapshotViewerFactory, objectInspectorDispatcher, dataYamlContainer, GetFreeIndex()
         );
     }
 

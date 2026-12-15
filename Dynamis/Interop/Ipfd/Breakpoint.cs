@@ -1,3 +1,5 @@
+using Dalamud.Utility;
+
 namespace Dynamis.Interop.Ipfd;
 
 public sealed class Breakpoint : IDisposable
@@ -23,6 +25,16 @@ public sealed class Breakpoint : IDisposable
 
     public event EventHandler<BreakpointEventArgs>? Hit;
 
+    /// <summary>
+    /// The native handler resumes without EFLAGS.RF, so outside Wine an execute breakpoint re-triggers on the
+    /// same instruction forever and the thread that hit it never advances. Such breakpoints are never enabled.
+    /// </summary>
+    public static bool ExecutionBreakpointsSupported
+        => Util.IsWine();
+
+    public static bool IsExecution(BreakpointFlags flags)
+        => (flags & BreakpointFlags.DataReadsAndWrites) == BreakpointFlags.InstructionExecution;
+
     public Breakpoint(IpfdModule ipfd, byte index, Action<byte, Breakpoint> free)
     {
         _ipfd = ipfd;
@@ -40,8 +52,11 @@ public sealed class Breakpoint : IDisposable
 
     public Task? ModifyAsync(nint address, BreakpointFlags flags, bool returnTask = true)
     {
-        if ((flags & BreakpointFlags.DataReadsAndWrites) == BreakpointFlags.InstructionExecution) {
+        if (IsExecution(flags)) {
             flags &= ~BreakpointFlags.LengthFour;
+            if (!ExecutionBreakpointsSupported) {
+                flags &= ~(BreakpointFlags.LocalEnable | BreakpointFlags.GlobalEnable);
+            }
         }
 
         lock (this) {

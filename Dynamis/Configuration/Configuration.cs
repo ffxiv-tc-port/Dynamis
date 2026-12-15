@@ -1,10 +1,13 @@
 ﻿using System.Collections.Immutable;
 using Dalamud.Configuration;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 
 namespace Dynamis.Configuration;
 
+// 設定檔欄位寫成 null 時沿用預設值，之後的程式碼就不必逐處判空。
 [Serializable]
+[JsonObject(ItemNullValueHandling = NullValueHandling.Ignore)]
 public sealed class Configuration : IPluginConfiguration
 {
     public static ImmutableArray<uint> GetDefaultHexViewerPalette()
